@@ -445,11 +445,27 @@ flowchart TB
 
 ### 8.1 启动方式
 
+**Laptop 本机版**（分支 `laptop版`）：
+
 ```bash
 cargo run --example base-gui-websocket -- <robot-ip> 8439
 ```
 
 浏览器访问：`http://127.0.0.1:8080`
+
+**iPad 局域网触控版**（分支 `ipad版`）：
+
+```bash
+cargo run --example base-gui-websocket -- <robot-ip> 8439
+```
+
+默认监听 `0.0.0.0:8080` 和 `0.0.0.0:8081`。在 iPad Safari 中访问：
+
+```text
+http://<运行程序的电脑局域网IP>:8080
+```
+
+启动后终端会打印建议 URL。iPad 上按住屏幕方向键即可遥控，也可配合蓝牙键盘。
 
 ### 8.2 数据流
 

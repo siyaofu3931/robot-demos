@@ -107,7 +107,11 @@ Start a local browser GUI for a base robot. The Rust process connects to the rob
 cargo run --example base-gui-websocket -- 172.18.23.92 8439
 ```
 
-Then open `http://127.0.0.1:8080`. Click `Enable API Control` before driving. Keyboard controls:
+Then open `http://127.0.0.1:8080`. Click `Enable API Control` before driving.
+
+For the iPad LAN + touch-control version, use branch `ipad版`.
+
+Keyboard controls:
 - `W`/`Up` and `S`/`Down`: forward/backward
 - `A`/`Left` and `D`/`Right`: left/right strafe
 - `Q`/`E`: rotate

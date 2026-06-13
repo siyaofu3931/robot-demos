@@ -21,7 +21,7 @@ const INDEX_HTML: &str = r#"<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Robot Base GUI</title>
+  <title>Robot Base GUI (iPad)</title>
   <style>
     :root {
       color-scheme: dark;
@@ -153,14 +153,35 @@ const INDEX_HTML: &str = r#"<!doctype html>
     }
     .key {
       text-align: center;
-      padding: 10px;
+      padding: 16px 10px;
+      min-height: 64px;
       border-radius: 12px;
       background: var(--panel-2);
       color: var(--muted);
       border: 1px solid rgba(255,255,255,0.08);
       font-weight: 700;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: pointer;
     }
-    .key.active { color: var(--text); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .key.active { color: var(--text); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(97,218,251,0.12); }
+    button.secondary {
+      margin-top: 10px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    button.secondary.active {
+      border-color: var(--warn);
+      color: var(--warn);
+    }
+    .hint {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
     pre {
       max-height: 220px;
       overflow: auto;
@@ -185,7 +206,7 @@ const INDEX_HTML: &str = r#"<!doctype html>
     </section>
     <aside>
       <div class="status-row">
-        <h1>Robot Base GUI</h1>
+        <h1>Robot Base GUI (iPad)</h1>
         <span id="connection" class="pill bad">offline</span>
       </div>
       <button id="enable">Enable API Control</button>
@@ -198,20 +219,24 @@ const INDEX_HTML: &str = r#"<!doctype html>
         <div class="card"><div class="label">Odom Pos</div><div id="odomPos" class="value">--</div></div>
         <div class="card wide"><div class="label">Session Holder</div><div id="session" class="value">--</div></div>
       </div>
-      <h2>Keyboard Remote</h2>
+      <h2>Touch Remote</h2>
       <div class="keys">
-        <div></div><div id="key-w" class="key">W / Up</div><div></div>
-        <div id="key-a" class="key">A / Left</div><div id="key-space" class="key">Space Stop</div><div id="key-d" class="key">D / Right</div>
-        <div id="key-q" class="key">Q Rotate</div><div id="key-s" class="key">S / Down</div><div id="key-e" class="key">E Rotate</div>
+        <div></div><div id="key-w" class="key" data-code="KeyW">Forward</div><div></div>
+        <div id="key-a" class="key" data-code="KeyA">Left</div><div id="key-space" class="key" data-code="Space">Stop</div><div id="key-d" class="key" data-code="KeyD">Right</div>
+        <div id="key-q" class="key" data-code="KeyQ">Rotate L</div><div id="key-s" class="key" data-code="KeyS">Backward</div><div id="key-e" class="key" data-code="KeyE">Rotate R</div>
       </div>
-      <p class="label">Hold Shift for faster motion. Disable API control before leaving the page.</p>
+      <button id="turbo" class="secondary">Turbo: Off</button>
+      <p class="hint">Hold touch buttons to drive. Bluetooth keyboard still works. Open this page from iPad Safari using your laptop LAN IP.</p>
+      <p class="label">Disable API control before leaving the page.</p>
       <pre id="raw">{}</pre>
     </aside>
   </main>
   <script>
-    const uiWsUrl = "ws://{{UI_WS_ADDR}}";
+    const uiWsPort = {{UI_WS_PORT}};
+    const uiWsUrl = `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.hostname}:${uiWsPort}`;
     const keys = new Set();
     let enabled = false;
+    let turbo = false;
     let socket;
     let lastCommand = "";
 
@@ -234,7 +259,7 @@ const INDEX_HTML: &str = r#"<!doctype html>
     }
 
     function computeCommand() {
-      const fast = keys.has("ShiftLeft") || keys.has("ShiftRight");
+      const fast = turbo || keys.has("ShiftLeft") || keys.has("ShiftRight");
       const linear = fast ? 0.55 : 0.25;
       const angular = fast ? 1.0 : 0.5;
       const forward = keys.has("KeyW") || keys.has("ArrowUp");
@@ -305,6 +330,42 @@ const INDEX_HTML: &str = r#"<!doctype html>
       paintKeys();
       sendCommand();
     });
+    function bindPressable(el, code) {
+      const press = (event) => {
+        event.preventDefault();
+        keys.add(code);
+        paintKeys();
+        sendCommand();
+      };
+      const release = (event) => {
+        event.preventDefault();
+        keys.delete(code);
+        paintKeys();
+        sendCommand();
+      };
+      el.addEventListener("touchstart", press, { passive: false });
+      el.addEventListener("touchend", release, { passive: false });
+      el.addEventListener("touchcancel", release, { passive: false });
+      el.addEventListener("mousedown", press);
+      el.addEventListener("mouseup", release);
+      el.addEventListener("mouseleave", release);
+    }
+    document.querySelectorAll(".key[data-code]").forEach((el) => {
+      bindPressable(el, el.dataset.code);
+    });
+    $("turbo").addEventListener("click", () => {
+      turbo = !turbo;
+      $("turbo").textContent = turbo ? "Turbo: On" : "Turbo: Off";
+      $("turbo").classList.toggle("active", turbo);
+      sendCommand(true);
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        keys.clear();
+        paintKeys();
+        sendCommand(true);
+      }
+    });
     $("enable").addEventListener("click", () => {
       enabled = !enabled;
       sendCommand(true);
@@ -327,14 +388,14 @@ struct Args {
     robot_port: u16,
     #[arg(
         long,
-        default_value = "127.0.0.1:8080",
-        help = "HTTP GUI listen address"
+        default_value = "0.0.0.0:8080",
+        help = "HTTP GUI listen address (0.0.0.0 for iPad LAN access)"
     )]
     http_listen: SocketAddr,
     #[arg(
         long,
-        default_value = "127.0.0.1:8081",
-        help = "UI command WebSocket listen address"
+        default_value = "0.0.0.0:8081",
+        help = "UI command WebSocket listen address (0.0.0.0 for iPad LAN access)"
     )]
     ui_ws_listen: SocketAddr,
 }
@@ -407,7 +468,7 @@ async fn main() -> Result<(), anyhow::Error> {
         snapshot_rx,
     ));
 
-    info!("Open http://{} in a browser", args.http_listen);
+    log_ipad_access_urls(args.http_listen, args.ui_ws_listen);
     std::future::pending::<()>().await;
     Ok(())
 }
@@ -434,7 +495,7 @@ async fn serve_http(http_addr: SocketAddr, ui_ws_addr: SocketAddr) {
 async fn handle_http_request(mut stream: TcpStream, ui_ws_addr: SocketAddr) {
     let mut buffer = [0_u8; 1024];
     let _ = stream.read(&mut buffer).await;
-    let body = INDEX_HTML.replace("{{UI_WS_ADDR}}", &ui_ws_addr.to_string());
+    let body = INDEX_HTML.replace("{{UI_WS_PORT}}", &ui_ws_addr.port().to_string());
     let response = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         body.as_bytes().len(),
@@ -772,4 +833,26 @@ fn now_ms() -> u128 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis()
+}
+
+fn log_ipad_access_urls(http_listen: SocketAddr, ui_ws_listen: SocketAddr) {
+    let http_port = http_listen.port();
+    info!("HTTP GUI listening on {http_listen}");
+    info!("UI WebSocket listening on {ui_ws_listen}");
+    info!("On iPad Safari, open http://<laptop-lan-ip>:{http_port}");
+
+    for iface in ["en0", "en1"] {
+        if let Ok(output) = std::process::Command::new("ipconfig")
+            .args(["getifaddr", iface])
+            .output()
+        {
+            if !output.status.success() {
+                continue;
+            }
+            let ip = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if !ip.is_empty() {
+                info!("Suggested iPad URL ({iface}): http://{ip}:{http_port}");
+            }
+        }
+    }
 }

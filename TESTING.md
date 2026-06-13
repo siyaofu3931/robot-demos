@@ -58,6 +58,16 @@ cargo run --example base-gui-websocket -- <robot-ip-or-ipv6> 8439
 
 Open `http://127.0.0.1:8080` in a browser.
 
+### iPad branch (`ipad版`)
+
+The iPad branch listens on all interfaces by default and uses touch buttons plus a Turbo toggle.
+
+```bash
+cargo run --example base-gui-websocket -- <robot-ip> 8439
+```
+
+On iPad Safari, open `http://<laptop-lan-ip>:8080` from the same network.
+
 Verify status visualization:
 
 - The connection badge changes from `offline` to `robot connected`.
